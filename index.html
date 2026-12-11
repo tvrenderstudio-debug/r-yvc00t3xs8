@@ -8,9 +8,6 @@
 <meta name="description" content="Il monumento in 3D: mettilo sul tuo ripiano in realtà aumentata, ingrandiscilo fino al limite della stampante e manda la misura su WhatsApp.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
-<script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
-</script>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f4f1ec,#141210);--ink:light-dark(#141210,#f4f1ec);--soft:light-dark(#5c564f,#b9b1a7);--acc:#ff4a1c;--red:#e3261b;--wa:#1fa855;--card:light-dark(#fff,#1f1c19)}
 *{box-sizing:border-box;min-width:0}
@@ -37,6 +34,7 @@ body.over input[type=range]{accent-color:var(--red)}
 .go{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
 .btn{display:flex;align-items:center;justify-content:center;border:0;border-radius:999px;color:#fff;font:600 18px "Instrument Sans",sans-serif;padding:14px 22px;min-height:54px;text-decoration:none;cursor:pointer;text-align:center}
 #ar{background:var(--acc)}
+#ar:disabled{opacity:.6;cursor:progress}
 .wa{background:var(--wa)}
 .wa[aria-disabled=true]{background:#8a8580;pointer-events:none}
 .btn:focus-visible,.chips button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
@@ -104,11 +102,11 @@ li+li{margin-top:4px}
 </div>
 
 <script type="module">
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { USDZExporter } from 'three/addons/exporters/USDZExporter.js';
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/+esm';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js/+esm';
+import { DRACOLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/DRACOLoader.js/+esm';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js/+esm';
+import { USDZExporter } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/exporters/USDZExporter.js/+esm';
 
 {
   const BASE = { w: 10, h: 4.8, d: 7.5 };      // cm, stampa originale
@@ -307,6 +305,11 @@ import { USDZExporter } from 'three/addons/exporters/USDZExporter.js';
   // ---------- AR iPhone (Quick Look, misura fissa) ----------
   const qlOK = (() => { const a = document.createElement('a'); return !!(a.relList && a.relList.supports && a.relList.supports('ar')); })();
   let usdzURL = null, usdzTimer = 0, usdzBusy = null;
+  function arReady(ok, text) {
+    const b = $('ar');
+    b.disabled = !ok;
+    b.textContent = text || (ok ? 'Mettilo sul tuo ripiano' : 'Preparo il modello…');
+  }
   async function makeUSDZ() {
     holder.updateMatrixWorld(true);
     const data = await new USDZExporter().parseAsync(holder, { quickLookCompatible: true });
@@ -317,14 +320,25 @@ import { USDZExporter } from 'three/addons/exporters/USDZExporter.js';
   function scheduleUSDZ() {
     if (!qlOK || !loaded || renderer.xr.isPresenting) return;
     clearTimeout(usdzTimer);
-    usdzTimer = setTimeout(() => { usdzBusy = makeUSDZ().finally(() => { usdzBusy = null; }); }, 700);
+    arReady(false);
+    usdzTimer = setTimeout(() => {
+      usdzBusy = makeUSDZ()
+        .then(() => arReady(true))
+        .catch(() => { usdzURL = null; arReady(true, 'Riprova'); })
+        .finally(() => { usdzBusy = null; });
+    }, 500);
   }
-  async function quickLook() {
-    if (!usdzURL || usdzBusy) { $('ar').textContent = 'Preparo…'; clearTimeout(usdzTimer); await (usdzBusy || makeUSDZ()); $('ar').textContent = 'Mettilo sul tuo ripiano'; }
+  function quickLook() {
+    if (!usdzURL) { scheduleUSDZ(); return; }
     const a = document.createElement('a');
-    a.rel = 'ar'; a.href = usdzURL + '#allowsContentScaling=0';
+    a.rel = 'ar';
+    a.href = usdzURL + '#allowsContentScaling=0';
+    a.download = 'borsoi-troia.usdz';
+    a.style.display = 'none';
     a.appendChild(document.createElement('img'));
+    document.body.appendChild(a);
     a.click();
+    setTimeout(() => a.remove(), 2000);
   }
 
   // ---------- pulsante AR ----------
