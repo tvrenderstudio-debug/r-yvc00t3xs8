@@ -16,15 +16,14 @@ main{position:fixed;inset:0;display:flex;flex-direction:column;max-width:640px;m
 header{padding:calc(16px + env(safe-area-inset-top)) 20px 0}
 h1{font:800 clamp(40px,12vw,60px)/.95 "Sofia Sans Condensed",sans-serif;margin:0}
 .lead{margin:8px 0 0;color:var(--soft);font-size:17px;max-width:34em}
-#view{position:relative;flex:1;min-height:0;background:radial-gradient(ellipse at 50% 55%,#2e2925,var(--bg) 70%)}
-#view canvas{display:block;width:100%;height:100%;touch-action:pan-y}
-.loading{position:absolute;inset:auto 20px 14px;display:grid;gap:6px;color:var(--soft);font-size:14px}
-.bar{height:6px;border-radius:3px;background:var(--panel2);overflow:hidden}
+model-viewer{display:block;flex:1;min-height:0;width:100%;background:radial-gradient(ellipse at 50% 55%,#2e2925,var(--bg) 70%);--poster-color:transparent}
+.bar{position:absolute;left:20px;right:20px;bottom:14px;height:6px;border-radius:3px;background:var(--panel2);overflow:hidden;transition:opacity .3s}
 .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.bar.done{opacity:0}
 .actions{display:grid;gap:10px;padding:10px 20px calc(16px + env(safe-area-inset-bottom))}
-.btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:60px;border-radius:18px;padding:12px 18px;background:var(--acc);color:#fff;font:600 19px "Instrument Sans",sans-serif;text-decoration:none;touch-action:manipulation;transition:transform .12s ease-out}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:60px;border:0;border-radius:18px;padding:12px 18px;background:var(--acc);color:#fff;font:600 19px "Instrument Sans",sans-serif;cursor:pointer;touch-action:manipulation;transition:transform .12s ease-out}
 .btn:active{transform:scale(.97)}
-.btn img{width:24px;height:24px;flex:none}
+.btn svg{width:24px;height:24px;flex:none}
 .note{margin:0;color:var(--soft);font-size:15px;text-align:center}
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
 /* telefono in orizzontale o schermi bassi: titolo più piccolo, pulsante sempre visibile */
@@ -43,104 +42,35 @@ h1{font:800 clamp(40px,12vw,60px)/.95 "Sofia Sans Condensed",sans-serif;margin:0
     <h1>Borsoi Troia</h1>
     <p class="lead">Mettilo sul tuo ripiano e fallo grande quanto vuoi con due dita. Poi dimmi la percentuale che vedi.</p>
   </header>
-  <div id="view">
-    <div class="loading" id="loading" role="status"><div class="bar"><i id="loadBar"></i></div><span id="loadTxt">Carico il monumento…</span></div>
-  </div>
+  <!-- come la prima versione: model-viewer apre da solo la realtà aumentata del telefono -->
+  <model-viewer id="mv" src="rushmore.glb" alt="Il monumento Borsoi Troia"
+    ar ar-modes="webxr quick-look scene-viewer" ar-scale="auto" ar-placement="floor"
+    camera-controls touch-action="pan-y" auto-rotate auto-rotate-delay="2000" rotation-per-second="15deg"
+    shadow-intensity="1" shadow-softness="0.8" camera-orbit="0deg 78deg auto">
+    <div class="bar" slot="progress-bar"><i></i></div>
+    <span slot="ar-button"></span>
+  </model-viewer>
   <div class="actions">
-    <a class="btn" id="ar" href="ios/borsoi_100.usdz"><img alt="" width="24" height="24" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 4.5v9L12 21l-8-4.5v-9z'/%3E%3Cpath d='M12 12l8-4.5M12 12v9M12 12L4 7.5'/%3E%3C/svg%3E">Mettilo sul tuo ripiano</a>
+    <button class="btn" id="ar" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Mettilo sul tuo ripiano</button>
     <p class="note" id="note">100% = grandezza della stampa (10 cm di larghezza)</p>
   </div>
 </main>
+
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
 <script>
-// collegamento del pulsante: subito, senza aspettare three.js dal CDN
-(function () {
-  var UA = navigator.userAgent;
-  var IS_IOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  var ar = document.getElementById('ar');
-  if (/Android/i.test(UA)) {
-    // Android: Scene Viewer di Google
-    var glb = new URL('rushmore_sv.glb', location.href).href;
-    ar.href = 'intent://arvr.google.com/scene-viewer/1.0?file=' + encodeURIComponent(glb) +
-      '&mode=ar_preferred&resizable=true&title=' + encodeURIComponent('Borsoi Troia') +
-      '#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=' +
-      encodeURIComponent(location.href) + ';end;';
-  } else if (IS_IOS) {
-    // iPhone (Safari e Chrome): come fa model-viewer, un link nascosto con rel="ar" e un'immagine
-    // come unico contenuto, cliccato dal tocco sul pulsante: si apre la realtà aumentata, non il file.
-    // Il modello pesa ~5 MB: mostro che sta aprendo e ignoro i tocchi ripetuti nel frattempo.
-    var note = document.getElementById('note'), noteText = note.textContent, busy = false;
-    ar.addEventListener('click', function (e) {
-      e.preventDefault();
-      if (busy) return;
-      busy = true;
-      ar.style.opacity = '.6';
-      note.textContent = 'Apro la realtà aumentata… può volerci qualche secondo.';
-      var a = document.createElement('a');
-      a.setAttribute('rel', 'ar');
-      a.setAttribute('href', new URL('ios/borsoi_100.usdz', location.href).href);
-      a.appendChild(document.createElement('img'));
-      a.click();
-      setTimeout(function () { busy = false; ar.style.opacity = ''; note.textContent = noteText; }, 6000);
-    });
-  } else {
-    ar.href = '#';
-    ar.addEventListener('click', function (e) { e.preventDefault(); document.getElementById('note').textContent = 'Apri questo link dal telefono per metterlo sul ripiano.'; });
-  }
-  // se l'anteprima non parte (CDN bloccato), lo dico invece di restare su «Carico…»
-  setTimeout(function () {
-    if (!window.previewStarted) { var t = document.getElementById('loadTxt'); if (t) t.textContent = 'Anteprima non disponibile, ma il pulsante funziona lo stesso.'; }
-  }, 15000);
-})();
-</script>
-
-<script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/+esm';
-import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/GLTFLoader.js/+esm';
-import { DRACOLoader } from 'https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/DRACOLoader.js/+esm';
-
-window.previewStarted = true;
-
-// anteprima che gira
-const view = document.getElementById('view');
-const canvas = document.createElement('canvas'); view.prepend(canvas);
-const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.toneMapping = THREE.ACESFilmicToneMapping;
-const scene = new THREE.Scene();
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8178, 2.0));
-const sun = new THREE.DirectionalLight(0xffffff, 2.3); sun.position.set(0.5, 1, 0.7); scene.add(sun);
-const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(-1, 0.4, -0.5); scene.add(fill);
-const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 10);
-const spin = new THREE.Group(); scene.add(spin);
-function resize() {
-  const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return;
-  r.setSize(w, h, false); cam.aspect = w / h;
-  const dist = 0.075 / Math.sin(THREE.MathUtils.degToRad(cam.fov / 2)) * Math.max(1, 1.1 / cam.aspect);
-  cam.position.set(0, 0.03 + dist * 0.28, dist); cam.lookAt(0, 0.022, 0); cam.updateProjectionMatrix();
+{
+  const mv = document.getElementById('mv');
+  const bar = mv.querySelector('.bar');
+  document.getElementById('ar').addEventListener('click', () => {
+    if (mv.canActivateAR) mv.activateAR();
+    else document.getElementById('note').textContent = 'Apri questo link dal telefono (su iPhone con Safari) per metterlo sul ripiano.';
+  });
+  mv.addEventListener('progress', e => {
+    const p = e.detail.totalProgress;
+    bar.firstElementChild.style.width = (p * 100) + '%';
+    if (p >= 1) bar.classList.add('done');
+  });
 }
-new ResizeObserver(resize).observe(view);
-let drag = null, last = 0, loaded = false;
-canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, r: spin.rotation.y }; });
-addEventListener('pointermove', e => { if (drag) spin.rotation.y = drag.r + (e.clientX - drag.x) * 0.012; });
-addEventListener('pointerup', () => { drag = null; });
-addEventListener('pointercancel', () => { drag = null; });
-(function loop(t = 0) {
-  requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (t - last) / 1000); last = t;
-  if (!drag && loaded) spin.rotation.y += 0.25 * dt;
-  r.render(scene, cam);
-})();
-
-const mat = new THREE.MeshStandardMaterial({ color: '#76777a', roughness: 0.55 });
-new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/libs/draco/gltf/'))
-  .load('rushmore.glb', g => {
-    g.scene.traverse(o => { if (o.isMesh) spin.add(new THREE.Mesh(o.geometry, mat)); });
-    loaded = true; document.getElementById('loading').remove();
-  }, e => {
-    if (!e.total) return;
-    const p = Math.round(e.loaded / e.total * 100);
-    document.getElementById('loadBar').style.width = p + '%';
-    document.getElementById('loadTxt').textContent = `Carico il monumento… ${p}%`;
-  }, () => { document.getElementById('loadTxt').textContent = 'Anteprima non caricata, ma il pulsante funziona lo stesso.'; });
 </script>
 </body>
 </html>
