@@ -32,6 +32,7 @@ body.over input[type=range]{accent-color:var(--red)}
 .chips button{border:1px solid var(--soft);background:transparent;color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px;font:600 15px "Instrument Sans",sans-serif;cursor:pointer}
 .chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .go{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+@media(max-width:700px){.go{position:sticky;bottom:0;z-index:2;background:var(--bg);padding:10px 0 14px;margin:0 -20px;padding-inline:20px}.btn{font-size:17px}}
 .btn{display:flex;align-items:center;justify-content:center;border:0;border-radius:999px;color:#fff;font:600 18px "Instrument Sans",sans-serif;padding:14px 22px;min-height:54px;text-decoration:none;cursor:pointer;text-align:center}
 #ar{background:var(--acc)}
 #ar:disabled{opacity:.6;cursor:progress}
@@ -91,6 +92,7 @@ li+li{margin-top:4px}
       <li>Quando ti piace premi «Manda la misura su WhatsApp» e scegli Matteo.</li>
     </ol>
     <p class="sub" style="margin:10px 0 0">Su Android l'ingrandimento si fa direttamente in realtà aumentata. Su iPhone scegli la misura col cursore prima di entrare: lì le dita non la cambiano.</p>
+    <p class="sub" style="margin:6px 0 0">Se l'hai aperto da WhatsApp e la realtà aumentata non parte, apri il link in Safari o Chrome.</p>
   </div>
 </main>
 
@@ -106,7 +108,6 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/+esm';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js/+esm';
 import { DRACOLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/DRACOLoader.js/+esm';
 import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js/+esm';
-import { USDZExporter } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/exporters/USDZExporter.js/+esm';
 
 {
   const BASE = { w: 10, h: 4.8, d: 7.5 };      // cm, stampa originale
@@ -114,6 +115,9 @@ import { USDZExporter } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/example
   const GREY = new THREE.Color('#76777a'), RED = new THREE.Color('#e3261b');
   const $ = id => document.getElementById(id);
   const fmt = n => (Math.round(n * 10) / 10).toLocaleString('it-IT');
+  const UA = navigator.userAgent;
+  const IS_IOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const STEP = IS_IOS ? 2.5 : 0.5;   // su iPhone ci sono file pronti ogni 2,5 cm
 
   const stage = $('stage'), canvas = $('c'), ov = $('ov'), slider = $('w');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -151,7 +155,7 @@ import { USDZExporter } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/example
   controls.maxPolarAngle = Math.PI / 2 - 0.05;
 
   let k = 1, loaded = false, wasOver = false;
-  const widthCm = () => Math.round(k * BASE.w * 2) / 2;
+  const widthCm = () => Math.round(k * BASE.w / STEP) * STEP;
   const isOver = () => widthCm() > LIMIT;
 
   function fit() {
@@ -176,6 +180,7 @@ import { USDZExporter } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/example
 
   function setScale(nk) {
     k = Math.min(MAX / BASE.w, Math.max(MIN / BASE.w, nk));
+    if (IS_IOS) k = Math.round(k * BASE.w / STEP) * STEP / BASE.w;
     holder.scale.setScalar(k);
     const w = widthCm(), s = w / BASE.w, over = isOver();
     mat.color.copy(over ? RED : GREY);
@@ -196,7 +201,6 @@ import { USDZExporter } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/example
     }
     if (!renderer.xr.isPresenting) fit();
     try { localStorage.setItem('borsoi-w', w); } catch (e) {}
-    scheduleUSDZ();
   }
 
   // ---------- anteprima ----------
@@ -302,38 +306,15 @@ import { USDZExporter } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/example
     const s = renderer.xr.getSession(); if (s) s.end();
   });
 
-  // ---------- AR iPhone (Quick Look, misura fissa) ----------
-  const qlOK = (() => { const a = document.createElement('a'); return !!(a.relList && a.relList.supports && a.relList.supports('ar')); })();
-  let usdzURL = null, usdzTimer = 0, usdzBusy = null;
-  function arReady(ok, text) {
-    const b = $('ar');
-    b.disabled = !ok;
-    b.textContent = text || (ok ? 'Mettilo sul tuo ripiano' : 'Preparo il modello…');
-  }
-  async function makeUSDZ() {
-    holder.updateMatrixWorld(true);
-    const data = await new USDZExporter().parseAsync(holder, { quickLookCompatible: true });
-    if (usdzURL) URL.revokeObjectURL(usdzURL);
-    usdzURL = URL.createObjectURL(new Blob([data], { type: 'model/vnd.usdz+zip' }));
-    return data.byteLength;
-  }
-  function scheduleUSDZ() {
-    if (!qlOK || !loaded || renderer.xr.isPresenting) return;
-    clearTimeout(usdzTimer);
-    arReady(false);
-    usdzTimer = setTimeout(() => {
-      usdzBusy = makeUSDZ()
-        .then(() => arReady(true))
-        .catch(() => { usdzURL = null; arReady(true, 'Riprova'); })
-        .finally(() => { usdzBusy = null; });
-    }, 500);
-  }
+  // ---------- AR iPhone (Quick Look, file pronti a misura fissa) ----------
+  slider.step = STEP;
   function quickLook() {
-    if (!usdzURL) { scheduleUSDZ(); return; }
+    const mm = Math.round(widthCm() * 10);
+    const url = new URL(`ios/borsoi_${mm}${isOver() ? '_red' : ''}.usdz`, location.href);
+    url.hash = 'allowsContentScaling=0';
     const a = document.createElement('a');
     a.rel = 'ar';
-    a.href = usdzURL + '#allowsContentScaling=0';
-    a.download = 'borsoi-troia.usdz';
+    a.href = url.toString();
     a.style.display = 'none';
     a.appendChild(document.createElement('img'));
     document.body.appendChild(a);
@@ -348,8 +329,8 @@ import { USDZExporter } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/example
   $('ar').addEventListener('click', () => {
     if (!loaded) return;
     if (xrOK) startXR();
-    else if (qlOK) quickLook();
-    else note('La realtà aumentata funziona dal telefono: apri questo link da Android (Chrome) o iPhone (Safari).');
+    else if (IS_IOS) quickLook();
+    else note('La realtà aumentata funziona dal telefono: apri questo link da Android o da iPhone.');
   });
 
   // ---------- disegno ----------
@@ -367,7 +348,7 @@ import { USDZExporter } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/example
     renderer.render(scene, cam);
   });
 
-  window.borsoi = { setScale, makeUSDZ };
+  window.borsoi = { setScale, quickLook };
 }
 </script>
 </body>
