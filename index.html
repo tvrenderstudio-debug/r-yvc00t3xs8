@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rushmore in AR</title>
+<meta name="description" content="Visualizzatore 3D e AR della scultura Rushmore: scegli la grandezza, provala sul tuo ripiano con la fotocamera e manda la misura su WhatsApp.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ec,#141210);--ink:light-dark(#141210,#f4f1ec);--soft:light-dark(#5c564f,#b9b1a7);--acc:#ff4a1c;--wa:#1fa855;--card:light-dark(#fff,#1f1c19)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif}
+header{padding:18px 20px 4px;max-width:900px;margin:auto}
+h1{font:800 clamp(34px,7vw,52px)/1.02 "Sofia Sans Condensed",sans-serif;margin:0}
+header p{margin:6px 0 0;color:var(--soft)}
+.stage{position:relative;max-width:900px;margin:auto}
+model-viewer{display:block;width:100%;height:min(52vh,460px);background:radial-gradient(ellipse at 50% 40%,light-dark(#fff,#2a2622),var(--bg) 70%)}
+.bar{position:absolute;left:0;right:0;top:0;height:4px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.bar.done{display:none}
+main{max-width:900px;margin:auto;padding:8px 20px 32px;display:grid;gap:14px}
+.card{background:var(--card);border-radius:14px;padding:16px}
+label{font-weight:600;display:block}
+.dims{font:800 clamp(30px,8vw,44px)/1.05 "Sofia Sans Condensed",sans-serif;color:var(--acc);margin:6px 0 2px}
+.sub{color:var(--soft);font-size:14px}
+input[type=range]{width:100%;height:44px;accent-color:var(--acc);margin:6px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.chips button{border:1px solid var(--soft);background:transparent;color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px;font:600 15px "Instrument Sans",sans-serif;cursor:pointer}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.go{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:999px;color:#fff;font:600 18px "Instrument Sans",sans-serif;padding:14px 22px;min-height:54px;text-decoration:none;cursor:pointer}
+#ar{background:var(--acc)}#wa{background:var(--wa)}
+.btn:focus-visible,.chips button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#noar{display:none;color:var(--soft);font-size:14px;margin:0}
+ol{margin:0;padding-inline-start:20px}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>Il nostro Rushmore</h1>
+<p>Scegli quanto lo vuoi grande, provalo sul tuo ripiano con la fotocamera e poi mandami la misura.</p>
+</header>
+
+<div class="stage">
+<model-viewer id="mv" src="rushmore.glb" alt="Scultura in stile monte Rushmore con quattro volti"
+  ar ar-modes="webxr quick-look scene-viewer" ar-scale="fixed" ar-placement="floor"
+  camera-controls touch-action="pan-y" auto-rotate auto-rotate-delay="2000" rotation-per-second="15deg"
+  shadow-intensity="1" shadow-softness="0.8" camera-orbit="0deg 78deg auto">
+  <div class="bar" slot="progress-bar"><i></i></div>
+  <span slot="ar-button"></span>
+</model-viewer>
+</div>
+
+<main>
+  <div class="card">
+    <label for="w">Larghezza</label>
+    <div class="dims" id="dims">10 cm</div>
+    <div class="sub" id="sub">alto 4,8 cm · profondo 7,5 cm · grandezza reale della stampa</div>
+    <input id="w" type="range" min="5" max="25" step="1" value="10" aria-describedby="sub">
+    <div class="chips" id="chips"></div>
+    <div class="sub" style="margin-top:8px">Massimo 25 cm: oltre non entra nella stampante.</div>
+  </div>
+
+  <div class="go">
+    <button class="btn" id="ar" type="button">Provalo sul ripiano</button>
+    <a class="btn" id="wa" href="#" target="_blank" rel="noopener">Manda la misura su WhatsApp</a>
+  </div>
+  <p id="noar">La prova sul ripiano funziona dal telefono: apri questo link da iPhone (Safari) o Android (Chrome).</p>
+
+  <div class="card">
+    <ol>
+      <li>Sposta il cursore fino alla grandezza che ti piace.</li>
+      <li>Premi «Provalo sul ripiano», muovi piano il telefono finché riconosce il piano e tocca per appoggiarlo. Puoi spostarlo e ruotarlo; la grandezza resta quella scelta.</li>
+      <li>Se non va bene, chiudi, cambia la misura e riprova.</li>
+      <li>Quando sei convinto premi «Manda la misura su WhatsApp» e scegli Matteo.</li>
+    </ol>
+  </div>
+</main>
+
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
+<script>
+{
+  const BASE = {w: 10, h: 4.8, d: 7.5};
+  const PRESETS = [10, 15, 20, 25];
+  const mv = document.getElementById('mv');
+  const w = document.getElementById('w');
+  const dims = document.getElementById('dims');
+  const sub = document.getElementById('sub');
+  const wa = document.getElementById('wa');
+  const chips = document.getElementById('chips');
+  const bar = mv.querySelector('.bar');
+  const fmt = n => (Math.round(n * 10) / 10).toLocaleString('it-IT');
+
+  chips.innerHTML = PRESETS.map(p => `<button type="button" data-w="${p}">${p} cm</button>`).join('');
+
+  function apply(v) {
+    const k = v / BASE.w;
+    w.value = v;
+    mv.scale = `${k} ${k} ${k}`;
+    if (mv.loaded && mv.updateFraming) mv.updateFraming();
+    dims.textContent = `${fmt(v)} cm di larghezza`;
+    sub.textContent = `alto ${fmt(BASE.h * k)} cm · profondo ${fmt(BASE.d * k)} cm` + (v == BASE.w ? ' · grandezza reale della stampa' : ` · ${fmt(k * 100)}% della stampa`);
+    for (const b of chips.children) b.classList.toggle('on', +b.dataset.w === +v);
+    const msg = `Rushmore: lo voglio largo ${fmt(v)} cm (alto ${fmt(BASE.h * k)} cm, profondo ${fmt(BASE.d * k)} cm). Scala ${fmt(k * 100)}% rispetto alla stampa da ${BASE.w} cm.`;
+    wa.href = 'https://wa.me/?text=' + encodeURIComponent(msg);
+    try { localStorage.setItem('rushmore-w', v); } catch (e) {}
+  }
+
+  let start = BASE.w;
+  try { start = Math.min(25, +localStorage.getItem("rushmore-w") || BASE.w); } catch (e) {}
+  apply(start);
+
+  w.addEventListener('input', () => apply(+w.value));
+  chips.addEventListener('click', e => { const b = e.target.closest('button'); if (b) apply(+b.dataset.w); });
+  document.getElementById('ar').addEventListener('click', () => {
+    if (mv.canActivateAR) mv.activateAR();
+    else document.getElementById('noar').style.display = 'block';
+  });
+  mv.addEventListener('progress', e => {
+    const p = e.detail.totalProgress;
+    bar.firstElementChild.style.width = (p * 100) + '%';
+    if (p >= 1) bar.classList.add('done');
+  });
+  mv.addEventListener('load', () => mv.updateFraming && mv.updateFraming());
+}
+</script>
+</body>
+</html>
