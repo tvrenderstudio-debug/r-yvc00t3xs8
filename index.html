@@ -4,127 +4,356 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rushmore in AR</title>
-<meta name="description" content="Visualizzatore 3D e AR della scultura Rushmore: scegli la grandezza, provala sul tuo ripiano con la fotocamera e manda la misura su WhatsApp.">
+<title>Borsoi Troia</title>
+<meta name="description" content="Il monumento in 3D: mettilo sul tuo ripiano in realtà aumentata, ingrandiscilo fino al limite della stampante e manda la misura su WhatsApp.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f1ec,#141210);--ink:light-dark(#141210,#f4f1ec);--soft:light-dark(#5c564f,#b9b1a7);--acc:#ff4a1c;--wa:#1fa855;--card:light-dark(#fff,#1f1c19)}
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ec,#141210);--ink:light-dark(#141210,#f4f1ec);--soft:light-dark(#5c564f,#b9b1a7);--acc:#ff4a1c;--red:#e3261b;--wa:#1fa855;--card:light-dark(#fff,#1f1c19)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif}
 header{padding:18px 20px 4px;max-width:900px;margin:auto}
-h1{font:800 clamp(34px,7vw,52px)/1.02 "Sofia Sans Condensed",sans-serif;margin:0}
+h1{font:800 clamp(40px,9vw,60px)/1 "Sofia Sans Condensed",sans-serif;margin:0}
 header p{margin:6px 0 0;color:var(--soft)}
-.stage{position:relative;max-width:900px;margin:auto}
-model-viewer{display:block;width:100%;height:min(52vh,460px);background:radial-gradient(ellipse at 50% 40%,light-dark(#fff,#2a2622),var(--bg) 70%)}
-.bar{position:absolute;left:0;right:0;top:0;height:4px}
-.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
-.bar.done{display:none}
-main{max-width:900px;margin:auto;padding:8px 20px 32px;display:grid;gap:14px}
+.stage{position:relative;max-width:900px;margin:auto;height:min(54vh,480px);background:radial-gradient(ellipse at 50% 45%,light-dark(#fff,#2a2622),var(--bg) 70%)}
+#c{display:block;width:100%;height:100%;touch-action:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--soft);font-weight:600}
+.warn{display:none;position:absolute;left:12px;right:12px;top:12px;background:var(--red);color:#fff;font:800 clamp(22px,6vw,34px)/1.05 "Sofia Sans Condensed",sans-serif;text-align:center;padding:12px;border-radius:12px}
+body.over .stage .warn{display:block}
+main{max-width:900px;margin:auto;padding:12px 20px 32px;display:grid;gap:14px}
 .card{background:var(--card);border-radius:14px;padding:16px}
 label{font-weight:600;display:block}
 .dims{font:800 clamp(30px,8vw,44px)/1.05 "Sofia Sans Condensed",sans-serif;color:var(--acc);margin:6px 0 2px}
+body.over .dims{color:var(--red)}
 .sub{color:var(--soft);font-size:14px}
 input[type=range]{width:100%;height:44px;accent-color:var(--acc);margin:6px 0 0}
+body.over input[type=range]{accent-color:var(--red)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .chips button{border:1px solid var(--soft);background:transparent;color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px;font:600 15px "Instrument Sans",sans-serif;cursor:pointer}
 .chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .go{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:999px;color:#fff;font:600 18px "Instrument Sans",sans-serif;padding:14px 22px;min-height:54px;text-decoration:none;cursor:pointer}
-#ar{background:var(--acc)}#wa{background:var(--wa)}
+.btn{display:flex;align-items:center;justify-content:center;border:0;border-radius:999px;color:#fff;font:600 18px "Instrument Sans",sans-serif;padding:14px 22px;min-height:54px;text-decoration:none;cursor:pointer;text-align:center}
+#ar{background:var(--acc)}
+.wa{background:var(--wa)}
+.wa[aria-disabled=true]{background:#8a8580;pointer-events:none}
 .btn:focus-visible,.chips button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-#noar{display:none;color:var(--soft);font-size:14px;margin:0}
+#note{display:none;color:var(--soft);font-size:14px;margin:0}
 ol{margin:0;padding-inline-start:20px}
-@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+li+li{margin-top:4px}
+/* AR overlay */
+#ov{display:none;position:fixed;inset:0;color:#fff;font-family:"Instrument Sans",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#ov.on{display:block}
+#ov .top{position:absolute;top:14px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+#ovSize{background:rgba(0,0,0,.6);padding:8px 16px;border-radius:999px;font:800 24px/1.1 "Sofia Sans Condensed",sans-serif}
+#ov.over #ovSize{background:var(--red)}
+#ovClose{width:52px;height:52px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font:600 26px/1 sans-serif}
+#ovHint{position:absolute;left:50%;top:62%;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:10px 16px;border-radius:12px;text-align:center;width:max-content;max-width:86%}
+#ovHint:empty{display:none}
+#ovWarn{display:none;position:absolute;left:12px;right:12px;top:84px;background:var(--red);font:800 clamp(28px,9vw,44px)/1.02 "Sofia Sans Condensed",sans-serif;text-align:center;padding:14px;border-radius:14px}
+#ov.over #ovWarn{display:block}
+#ov .bottom{position:absolute;left:12px;right:12px;bottom:20px}
 </style>
 </head>
 <body>
 <header>
-<h1>Il nostro Rushmore</h1>
-<p>Scegli quanto lo vuoi grande, provalo sul tuo ripiano con la fotocamera e poi mandami la misura.</p>
+<h1>Borsoi Troia</h1>
+<p>Il monumento è pronto. Mettilo dove vuoi e fallo grande quanto vuoi. Ma non troppo.</p>
 </header>
 
-<div class="stage">
-<model-viewer id="mv" src="rushmore.glb" alt="Scultura in stile monte Rushmore con quattro volti"
-  ar ar-modes="webxr quick-look scene-viewer" ar-scale="fixed" ar-placement="floor"
-  camera-controls touch-action="pan-y" auto-rotate auto-rotate-delay="2000" rotation-per-second="15deg"
-  shadow-intensity="1" shadow-softness="0.8" camera-orbit="0deg 78deg auto">
-  <div class="bar" slot="progress-bar"><i></i></div>
-  <span slot="ar-button"></span>
-</model-viewer>
+<div class="stage" id="stage">
+  <canvas id="c" aria-label="Modello 3D del monumento, trascina per girarlo"></canvas>
+  <div id="load">Carico il monumento…</div>
+  <div class="warn">MONAA LE MASSA GRANDO NO POSSE STAMPARLO CUSI'</div>
 </div>
 
 <main>
   <div class="card">
     <label for="w">Larghezza</label>
     <div class="dims" id="dims">10 cm</div>
-    <div class="sub" id="sub">alto 4,8 cm · profondo 7,5 cm · grandezza reale della stampa</div>
-    <input id="w" type="range" min="5" max="25" step="1" value="10" aria-describedby="sub">
+    <div class="sub" id="sub">alto 4,8 cm · profondo 7,5 cm</div>
+    <input id="w" type="range" min="5" max="40" step="0.5" value="10" aria-describedby="sub">
     <div class="chips" id="chips"></div>
-    <div class="sub" style="margin-top:8px">Massimo 25 cm: oltre non entra nella stampante.</div>
+    <div class="sub" style="margin-top:8px">La stampante arriva al massimo a 25 cm di larghezza.</div>
   </div>
 
   <div class="go">
-    <button class="btn" id="ar" type="button">Provalo sul ripiano</button>
-    <a class="btn" id="wa" href="#" target="_blank" rel="noopener">Manda la misura su WhatsApp</a>
+    <button class="btn" id="ar" type="button">Mettilo sul tuo ripiano</button>
+    <a class="btn wa" id="wa" href="#" target="_blank" rel="noopener">Manda la misura su WhatsApp</a>
   </div>
-  <p id="noar">La prova sul ripiano funziona dal telefono: apri questo link da iPhone (Safari) o Android (Chrome).</p>
+  <p id="note"></p>
 
   <div class="card">
     <ol>
-      <li>Sposta il cursore fino alla grandezza che ti piace.</li>
-      <li>Premi «Provalo sul ripiano», muovi piano il telefono finché riconosce il piano e tocca per appoggiarlo. Puoi spostarlo e ruotarlo; la grandezza resta quella scelta.</li>
-      <li>Se non va bene, chiudi, cambia la misura e riprova.</li>
-      <li>Quando sei convinto premi «Manda la misura su WhatsApp» e scegli Matteo.</li>
+      <li>Premi «Mettilo sul tuo ripiano» e muovi piano il telefono finché compare il cerchio bianco sul piano.</li>
+      <li>Tocca per appoggiarlo. Tocca un altro punto per spostarlo, trascina con un dito per girarlo.</li>
+      <li>Con due dita lo ingrandisci o lo rimpicciolisci. Se diventa rosso è troppo grande per la stampante.</li>
+      <li>Quando ti piace premi «Manda la misura su WhatsApp» e scegli Matteo.</li>
     </ol>
+    <p class="sub" style="margin:10px 0 0">Su Android l'ingrandimento si fa direttamente in realtà aumentata. Su iPhone scegli la misura col cursore prima di entrare: lì le dita non la cambiano.</p>
   </div>
 </main>
 
-<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
-<script>
+<div id="ov">
+  <div class="top"><div id="ovSize">10 cm</div><button id="ovClose" type="button" aria-label="Esci">×</button></div>
+  <div id="ovWarn">MONAA LE MASSA GRANDO NO POSSE STAMPARLO CUSI'</div>
+  <div id="ovHint"></div>
+  <div class="bottom"><a class="btn wa" id="ovWa" href="#">Manda la misura su WhatsApp</a></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { USDZExporter } from 'three/addons/exporters/USDZExporter.js';
+
 {
-  const BASE = {w: 10, h: 4.8, d: 7.5};
-  const PRESETS = [10, 15, 20, 25];
-  const mv = document.getElementById('mv');
-  const w = document.getElementById('w');
-  const dims = document.getElementById('dims');
-  const sub = document.getElementById('sub');
-  const wa = document.getElementById('wa');
-  const chips = document.getElementById('chips');
-  const bar = mv.querySelector('.bar');
+  const BASE = { w: 10, h: 4.8, d: 7.5 };      // cm, stampa originale
+  const LIMIT = 25, MIN = 5, MAX = 40;           // cm di larghezza
+  const GREY = new THREE.Color('#76777a'), RED = new THREE.Color('#e3261b');
+  const $ = id => document.getElementById(id);
   const fmt = n => (Math.round(n * 10) / 10).toLocaleString('it-IT');
 
-  chips.innerHTML = PRESETS.map(p => `<button type="button" data-w="${p}">${p} cm</button>`).join('');
+  const stage = $('stage'), canvas = $('c'), ov = $('ov'), slider = $('w');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.xr.enabled = true;
 
-  function apply(v) {
-    const k = v / BASE.w;
-    w.value = v;
-    mv.scale = `${k} ${k} ${k}`;
-    if (mv.loaded && mv.updateFraming) mv.updateFraming();
-    dims.textContent = `${fmt(v)} cm di larghezza`;
-    sub.textContent = `alto ${fmt(BASE.h * k)} cm · profondo ${fmt(BASE.d * k)} cm` + (v == BASE.w ? ' · grandezza reale della stampa' : ` · ${fmt(k * 100)}% della stampa`);
-    for (const b of chips.children) b.classList.toggle('on', +b.dataset.w === +v);
-    const msg = `Rushmore: lo voglio largo ${fmt(v)} cm (alto ${fmt(BASE.h * k)} cm, profondo ${fmt(BASE.d * k)} cm). Scala ${fmt(k * 100)}% rispetto alla stampa da ${BASE.w} cm.`;
-    wa.href = 'https://wa.me/?text=' + encodeURIComponent(msg);
-    try { localStorage.setItem('rushmore-w', v); } catch (e) {}
+  const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(35, 1, 0.005, 20);
+  cam.position.set(0.05, 0.08, 0.3);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8178, 2.0));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(0.6, 1, 0.9); scene.add(sun);
+  const back = new THREE.DirectionalLight(0xffffff, 0.6); back.position.set(-1, 0.5, -0.6); scene.add(back);
+
+  const holder = new THREE.Group(); scene.add(holder);
+  const mat = new THREE.MeshStandardMaterial({ color: GREY, roughness: 0.55, metalness: 0 });
+
+  // ombra di contatto morbida
+  const sc = document.createElement('canvas'); sc.width = sc.height = 128;
+  const g = sc.getContext('2d'), grad = g.createRadialGradient(64, 64, 8, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(0,0,0,0.45)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.115).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
+  shadow.position.y = 0.0005; holder.add(shadow);
+
+  const reticle = new THREE.Mesh(new THREE.RingGeometry(0.035, 0.046, 48).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
+
+  const controls = new OrbitControls(cam, canvas);
+  controls.enablePan = false; controls.enableDamping = true;
+  controls.autoRotate = true; controls.autoRotateSpeed = 1.2;
+  controls.maxPolarAngle = Math.PI / 2 - 0.05;
+
+  let k = 1, loaded = false, wasOver = false;
+  const widthCm = () => Math.round(k * BASE.w * 2) / 2;
+  const isOver = () => widthCm() > LIMIT;
+
+  function fit() {
+    const r = 0.068 * k, half = THREE.MathUtils.degToRad(cam.fov / 2);
+    let dist = r / Math.sin(half) * 0.82;
+    if (cam.aspect < 1.2) dist *= 1.2 / cam.aspect;
+    const target = new THREE.Vector3(0, 0.022 * k, 0);
+    const dir = cam.position.clone().sub(controls.target);
+    if (dir.lengthSq() < 1e-10) dir.set(0.15, 0.25, 1);
+    dir.normalize();
+    controls.target.copy(target);
+    cam.position.copy(target).addScaledVector(dir, dist);
+    cam.near = dist / 100; cam.far = dist * 30; cam.updateProjectionMatrix();
+    controls.minDistance = dist * 0.45; controls.maxDistance = dist * 2.5;
   }
 
-  let start = BASE.w;
-  try { start = Math.min(25, +localStorage.getItem("rushmore-w") || BASE.w); } catch (e) {}
-  apply(start);
+  function waUrl() {
+    const w = widthCm(), s = w / BASE.w;
+    return 'https://wa.me/?text=' + encodeURIComponent(
+      `Borsoi Troia: lo voglio largo ${fmt(w)} cm (alto ${fmt(BASE.h * s)} cm, profondo ${fmt(BASE.d * s)} cm). Scala ${fmt(s * 100)}% della stampa da ${BASE.w} cm.`);
+  }
 
-  w.addEventListener('input', () => apply(+w.value));
-  chips.addEventListener('click', e => { const b = e.target.closest('button'); if (b) apply(+b.dataset.w); });
-  document.getElementById('ar').addEventListener('click', () => {
-    if (mv.canActivateAR) mv.activateAR();
-    else document.getElementById('noar').style.display = 'block';
+  function setScale(nk) {
+    k = Math.min(MAX / BASE.w, Math.max(MIN / BASE.w, nk));
+    holder.scale.setScalar(k);
+    const w = widthCm(), s = w / BASE.w, over = isOver();
+    mat.color.copy(over ? RED : GREY);
+    mat.emissive.set(over ? 0x3a0000 : 0x000000);
+    document.body.classList.toggle('over', over);
+    ov.classList.toggle('over', over);
+    if (over && !wasOver && renderer.xr.isPresenting && navigator.vibrate) navigator.vibrate(150);
+    wasOver = over;
+    $('dims').textContent = `${fmt(w)} cm di larghezza`;
+    $('sub').textContent = `alto ${fmt(BASE.h * s)} cm · profondo ${fmt(BASE.d * s)} cm · ${fmt(s * 100)}% della stampa`;
+    $('ovSize').textContent = `${fmt(w)} cm`;
+    slider.value = w;
+    for (const b of $('chips').children) b.classList.toggle('on', +b.dataset.w === w);
+    for (const a of [$('wa'), $('ovWa')]) {
+      a.setAttribute('aria-disabled', over);
+      a.textContent = over ? 'Troppo grande: rimpiccioliscilo' : 'Manda la misura su WhatsApp';
+      a.href = over ? '#' : waUrl();
+    }
+    if (!renderer.xr.isPresenting) fit();
+    try { localStorage.setItem('borsoi-w', w); } catch (e) {}
+    scheduleUSDZ();
+  }
+
+  // ---------- anteprima ----------
+  function resize() {
+    if (renderer.xr.isPresenting) return;
+    const { clientWidth: w, clientHeight: h } = stage;
+    renderer.setSize(w, h, false);
+    cam.aspect = w / h;
+    cam.updateProjectionMatrix();
+    if (loaded) fit();
+  }
+  const ro = new ResizeObserver(resize); ro.observe(stage);
+
+  $('chips').innerHTML = [10, 15, 20, 25].map(v => `<button type="button" data-w="${v}">${v} cm</button>`).join('');
+  $('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setScale(+b.dataset.w / BASE.w); });
+  slider.addEventListener('input', () => setScale(+slider.value / BASE.w));
+
+  const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
+  new GLTFLoader().setDRACOLoader(draco).load('rushmore.glb', gltf => {
+    gltf.scene.traverse(o => { if (o.isMesh) o.material = mat; });
+    holder.add(gltf.scene);
+    loaded = true;
+    $('load').remove();
+    let start = BASE.w;
+    try { start = +localStorage.getItem('borsoi-w') || BASE.w; } catch (e) {}
+    resize();
+    setScale(start / BASE.w);
+  }, e => {
+    if (e.total) $('load').textContent = `Carico il monumento… ${Math.round(e.loaded / e.total * 100)}%`;
+  }, () => { $('load').textContent = 'Il modello non si è caricato. Ricarica la pagina.'; });
+
+  // ---------- AR Android (WebXR) ----------
+  let hitSource = null, placed = false, lastHit = null, suppress = 0, hintTimer = 0;
+  const hint = t => { $('ovHint').textContent = t; };
+
+  async function startXR() {
+    let session;
+    try {
+      session = await navigator.xr.requestSession('immersive-ar', {
+        requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay'], domOverlay: { root: ov } });
+    } catch (e) { note('Su questo telefono non riesco ad avviare la realtà aumentata.'); return; }
+    ov.classList.add('on');
+    controls.enabled = false;
+    holder.visible = false; placed = false; lastHit = null;
+    holder.position.set(0, 0, 0); holder.rotation.set(0, 0, 0);
+    hint('Inquadra il ripiano e muovi piano il telefono');
+    renderer.xr.setReferenceSpaceType('local');
+    await renderer.xr.setSession(session);
+    const viewer = await session.requestReferenceSpace('viewer');
+    hitSource = await session.requestHitTestSource({ space: viewer });
+    session.addEventListener('select', onSelect);
+    session.addEventListener('end', onEnd);
+  }
+
+  function onSelect() {
+    if (performance.now() < suppress || !lastHit) return;
+    holder.position.setFromMatrixPosition(lastHit);
+    const c = new THREE.Vector3().setFromMatrixPosition(renderer.xr.getCamera().matrixWorld);
+    holder.rotation.set(0, Math.atan2(c.x - holder.position.x, c.z - holder.position.z), 0);
+    holder.visible = true;
+    if (!placed) {
+      placed = true;
+      hint('Due dita per ingrandire · un dito per girarlo · tocca un altro punto per spostarlo');
+      clearTimeout(hintTimer); hintTimer = setTimeout(() => hint(''), 5000);
+    }
+  }
+
+  function onEnd() {
+    if (hitSource) hitSource.cancel();
+    hitSource = null; lastHit = null; placed = false;
+    ov.classList.remove('on');
+    reticle.visible = false;
+    holder.visible = true; holder.position.set(0, 0, 0); holder.rotation.set(0, 0, 0);
+    controls.enabled = true;
+    setTimeout(() => { resize(); setScale(k); }, 50);
+  }
+
+  const dist2 = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  let pinch = null, drag = null;
+  ov.addEventListener('touchstart', e => {
+    if (e.target.closest('button,a')) return;
+    if (e.touches.length === 2) { pinch = { d: dist2(e.touches), k }; drag = null; suppress = performance.now() + 700; }
+    else if (e.touches.length === 1) drag = { x: e.touches[0].clientX, r: holder.rotation.y, moved: false };
+  }, { passive: true });
+  ov.addEventListener('touchmove', e => {
+    if (pinch && e.touches.length === 2) {
+      setScale(pinch.k * dist2(e.touches) / pinch.d);
+      suppress = performance.now() + 700;
+    } else if (drag && e.touches.length === 1 && placed) {
+      const dx = e.touches[0].clientX - drag.x;
+      if (Math.abs(dx) > 8) drag.moved = true;
+      if (drag.moved) { holder.rotation.y = drag.r + dx * 0.012; suppress = performance.now() + 500; }
+    }
+  }, { passive: true });
+  ov.addEventListener('touchend', e => { if (e.touches.length < 2) pinch = null; if (!e.touches.length) drag = null; });
+  for (const el of [$('ovClose'), $('ovWa')]) el.addEventListener('beforexrselect', e => e.preventDefault());
+
+  $('ovClose').addEventListener('click', () => { const s = renderer.xr.getSession(); if (s) s.end(); });
+  $('ovWa').addEventListener('click', e => {
+    e.preventDefault();
+    if (isOver()) return;
+    window.open(waUrl(), '_blank');
+    const s = renderer.xr.getSession(); if (s) s.end();
   });
-  mv.addEventListener('progress', e => {
-    const p = e.detail.totalProgress;
-    bar.firstElementChild.style.width = (p * 100) + '%';
-    if (p >= 1) bar.classList.add('done');
+
+  // ---------- AR iPhone (Quick Look, misura fissa) ----------
+  const qlOK = (() => { const a = document.createElement('a'); return !!(a.relList && a.relList.supports && a.relList.supports('ar')); })();
+  let usdzURL = null, usdzTimer = 0, usdzBusy = null;
+  async function makeUSDZ() {
+    holder.updateMatrixWorld(true);
+    const data = await new USDZExporter().parseAsync(holder, { quickLookCompatible: true });
+    if (usdzURL) URL.revokeObjectURL(usdzURL);
+    usdzURL = URL.createObjectURL(new Blob([data], { type: 'model/vnd.usdz+zip' }));
+    return data.byteLength;
+  }
+  function scheduleUSDZ() {
+    if (!qlOK || !loaded || renderer.xr.isPresenting) return;
+    clearTimeout(usdzTimer);
+    usdzTimer = setTimeout(() => { usdzBusy = makeUSDZ().finally(() => { usdzBusy = null; }); }, 700);
+  }
+  async function quickLook() {
+    if (!usdzURL || usdzBusy) { $('ar').textContent = 'Preparo…'; clearTimeout(usdzTimer); await (usdzBusy || makeUSDZ()); $('ar').textContent = 'Mettilo sul tuo ripiano'; }
+    const a = document.createElement('a');
+    a.rel = 'ar'; a.href = usdzURL + '#allowsContentScaling=0';
+    a.appendChild(document.createElement('img'));
+    a.click();
+  }
+
+  // ---------- pulsante AR ----------
+  function note(t) { const n = $('note'); n.textContent = t; n.style.display = 'block'; }
+  let xrOK = false;
+  if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-ar').then(v => { xrOK = v; }).catch(() => {});
+  $('ar').addEventListener('click', () => {
+    if (!loaded) return;
+    if (xrOK) startXR();
+    else if (qlOK) quickLook();
+    else note('La realtà aumentata funziona dal telefono: apri questo link da Android (Chrome) o iPhone (Safari).');
   });
-  mv.addEventListener('load', () => mv.updateFraming && mv.updateFraming());
+
+  // ---------- disegno ----------
+  renderer.setAnimationLoop((t, frame) => {
+    if (frame && hitSource) {
+      const hits = frame.getHitTestResults(hitSource);
+      if (hits.length) {
+        const pose = hits[0].getPose(renderer.xr.getReferenceSpace());
+        lastHit = (lastHit || new THREE.Matrix4()).fromArray(pose.transform.matrix);
+        reticle.matrix.copy(lastHit);
+        reticle.visible = !placed;
+        if (!placed) hint('Tocca per appoggiarlo qui');
+      } else reticle.visible = false;
+    } else if (!renderer.xr.isPresenting) controls.update();
+    renderer.render(scene, cam);
+  });
+
+  window.borsoi = { setScale, makeUSDZ };
 }
 </script>
 </body>
