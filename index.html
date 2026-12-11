@@ -13,7 +13,7 @@
   window.addEventListener('vlaunch-initialized', e => { window.VL = e.detail; document.dispatchEvent(new Event('vl-ready')); });
 </script>
 <!-- chiave SDK pubblica di Variant Launch: funziona solo sul dominio autorizzato -->
-<script src="https://launchar.app/sdk/v1?key=cAKG9uFWvtT2638Yx1lBM2e9522oaJjb&redirect=true"></script>
+<script src="https://launchar.app/sdk/v1?key=cAKG9uFWvtT2638Yx1lBM2e9522oaJjb"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -35,6 +35,7 @@ html.xr .screen{display:none!important}
 h1{font:800 clamp(42px,12vw,64px)/.95 "Sofia Sans Condensed",sans-serif;margin:0}
 .lead{margin:8px 0 0;color:var(--soft)}
 .note{margin:0;color:var(--soft);font-size:14px;text-align:center}
+.link{background:none;border:0;color:var(--soft);text-decoration:underline;min-height:44px;font:15px "Instrument Sans",sans-serif;cursor:pointer}
 /* home */
 #home header{padding:calc(18px + env(safe-area-inset-top)) 20px 0}
 #homeView{position:relative;flex:1;min-height:0;background:radial-gradient(ellipse at 50% 55%,#2e2925,var(--bg) 70%)}
@@ -92,7 +93,9 @@ html.xr #arCanvas{display:block}
   </div>
   <div class="actions">
     <button class="btn primary" id="start" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Mettilo sul tuo ripiano</button>
+    <a class="btn primary" id="clipBtn" href="#" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Mettilo sul tuo ripiano</a>
     <p class="note" id="homeNote">Preparo la realtà aumentata…</p>
+    <button class="link" id="altLaunch" type="button" hidden>Non si apre? Prova in quest'altro modo</button>
   </div>
 </section>
 
@@ -234,8 +237,11 @@ import { DRACOLoader } from 'https://cdn.jsdelivr.net/npm/three@0.180.0/examples
     btn.disabled = !geom;
     if (!geom) return;
     const vl = window.VL;
+    const clip = !xrOK && vl && vl.launchRequired && vl.directAppClipUrl;
+    $('clipBtn').hidden = !clip; btn.hidden = !!clip; $('altLaunch').hidden = !(vl && vl.launchRequired && !xrOK);
+    if (clip) $('clipBtn').href = vl.directAppClipUrl;
     if (xrOK) note.textContent = 'Tocca e inquadra il ripiano.';
-    else if (vl && vl.launchRequired) note.textContent = 'Su iPhone si apre una piccola App Clip: tocca «Apri».';
+    else if (vl && vl.launchRequired) note.textContent = 'Compare la scheda «App Clip»: tocca «Apri». Non installa niente.';
     else if (IS_IOS) note.textContent = 'Su iPhone la realtà aumentata sarà pronta a breve.';
     else note.textContent = 'Apri questo link dal telefono per la realtà aumentata.';
   }
@@ -258,6 +264,10 @@ import { DRACOLoader } from 'https://cdn.jsdelivr.net/npm/three@0.180.0/examples
   }
   function setScale(nk) { k = Math.min(10, Math.max(0.2, nk)); holder.scale.setScalar(k); hudUpdate(); }
 
+  // il link all'App Clip contiene un token: per prudenza, se la pagina è aperta da molto, la ricarico per averne uno nuovo
+  const loadedAt = Date.now();
+  $('clipBtn').addEventListener('click', e => { if (Date.now() - loadedAt > 25 * 60e3) { e.preventDefault(); location.reload(); } });
+  $('altLaunch').addEventListener('click', () => { if (window.VLaunch) VLaunch.launch(); });
   $('start').addEventListener('click', () => {
     const vl = window.VL;
     if (!xrOK && vl && vl.launchRequired && window.VLaunch) { VLaunch.launch(); return; }
