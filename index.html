@@ -11,9 +11,9 @@
   // Variant Launch: porta la realtà aumentata WebXR su iPhone. Il listener va registrato prima dell'SDK.
   window.VL = null;
   window.addEventListener('vlaunch-initialized', e => { window.VL = e.detail; document.dispatchEvent(new Event('vl-ready')); });
-  const VL_KEY = 'cAKG9uFWvtT2638Yx1lBM2e9522oaJjb';   // chiave SDK pubblica di Variant Launch, valida solo sul dominio autorizzato
-  if (VL_KEY) document.write('<script src="https://launchar.app/sdk/v1?key=' + VL_KEY + '&redirect=true"><\/script>');
 </script>
+<!-- chiave SDK pubblica di Variant Launch: funziona solo sul dominio autorizzato -->
+<script src="https://launchar.app/sdk/v1?key=cAKG9uFWvtT2638Yx1lBM2e9522oaJjb&redirect=true"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
