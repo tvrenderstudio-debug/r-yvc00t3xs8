@@ -47,7 +47,7 @@ h1{font:800 clamp(40px,12vw,60px)/.95 "Sofia Sans Condensed",sans-serif;margin:0
     <div class="loading" id="loading" role="status"><div class="bar"><i id="loadBar"></i></div><span id="loadTxt">Carico il monumento…</span></div>
   </div>
   <div class="actions">
-    <a class="btn" id="ar" rel="ar" href="ios/borsoi_100.usdz"><img alt="" width="24" height="24" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 4.5v9L12 21l-8-4.5v-9z'/%3E%3Cpath d='M12 12l8-4.5M12 12v9M12 12L4 7.5'/%3E%3C/svg%3E">Mettilo sul tuo ripiano</a>
+    <a class="btn" id="ar" href="ios/borsoi_100.usdz"><img alt="" width="24" height="24" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 4.5v9L12 21l-8-4.5v-9z'/%3E%3Cpath d='M12 12l8-4.5M12 12v9M12 12L4 7.5'/%3E%3C/svg%3E">Mettilo sul tuo ripiano</a>
     <p class="note" id="note">100% = grandezza della stampa (10 cm di larghezza)</p>
   </div>
 </main>
@@ -60,13 +60,29 @@ h1{font:800 clamp(40px,12vw,60px)/.95 "Sofia Sans Condensed",sans-serif;margin:0
   if (/Android/i.test(UA)) {
     // Android: Scene Viewer di Google
     var glb = new URL('rushmore_sv.glb', location.href).href;
-    ar.removeAttribute('rel');
     ar.href = 'intent://arvr.google.com/scene-viewer/1.0?file=' + encodeURIComponent(glb) +
       '&mode=ar_preferred&resizable=true&title=' + encodeURIComponent('Borsoi Troia') +
       '#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=' +
       encodeURIComponent(location.href) + ';end;';
-  } else if (!IS_IOS) {
-    ar.removeAttribute('rel');
+  } else if (IS_IOS) {
+    // iPhone (Safari e Chrome): come fa model-viewer, un link nascosto con rel="ar" e un'immagine
+    // come unico contenuto, cliccato dal tocco sul pulsante: si apre la realtà aumentata, non il file.
+    // Il modello pesa ~5 MB: mostro che sta aprendo e ignoro i tocchi ripetuti nel frattempo.
+    var note = document.getElementById('note'), noteText = note.textContent, busy = false;
+    ar.addEventListener('click', function (e) {
+      e.preventDefault();
+      if (busy) return;
+      busy = true;
+      ar.style.opacity = '.6';
+      note.textContent = 'Apro la realtà aumentata… può volerci qualche secondo.';
+      var a = document.createElement('a');
+      a.setAttribute('rel', 'ar');
+      a.setAttribute('href', new URL('ios/borsoi_100.usdz', location.href).href);
+      a.appendChild(document.createElement('img'));
+      a.click();
+      setTimeout(function () { busy = false; ar.style.opacity = ''; note.textContent = noteText; }, 6000);
+    });
+  } else {
     ar.href = '#';
     ar.addEventListener('click', function (e) { e.preventDefault(); document.getElementById('note').textContent = 'Apri questo link dal telefono per metterlo sul ripiano.'; });
   }
